@@ -31,6 +31,7 @@ export const AddCadetForm: React.FC<AddCadetFormProps> = ({ onCadetAdded, onBack
   const [dob, setDob] = useState('');
   const [pob, setPob] = useState('');
   const [phone, setPhone] = useState('');
+  const [rank, setRank] = useState('');
   const [photo, setPhoto] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -128,7 +129,8 @@ export const AddCadetForm: React.FC<AddCadetFormProps> = ({ onCadetAdded, onBack
         dob,
         pob: pob.trim(),
         phone: phone.trim(),
-        photo: photo || undefined
+        photo: photo || undefined,
+        rank: rank || undefined
       });
 
       setSuccessCadetId(newCadet.id);
@@ -151,6 +153,7 @@ export const AddCadetForm: React.FC<AddCadetFormProps> = ({ onCadetAdded, onBack
     setDob('');
     setPob('');
     setPhone('');
+    setRank('');
     setPhoto('');
     setSuccessCadetId('');
   };
@@ -360,7 +363,29 @@ export const AddCadetForm: React.FC<AddCadetFormProps> = ({ onCadetAdded, onBack
                 </div>
 
               </div>
+
+              {/* Rank Row */}
+              <div className="mt-3">
+                <label className="block text-xs text-slate-300 mb-1 font-medium flex items-center space-x-1">
+                  <span>⭐</span>
+                  <span>Rank</span>
+                </label>
+                <select
+                  value={rank}
+                  onChange={(e) => setRank(e.target.value)}
+                  className="w-full sm:w-48 px-3 py-2 bg-slate-950 border border-amber-500/30 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-bold"
+                >
+                  <option value="">-- Select Rank --</option>
+                  <option value="GMA">GMA — Group Master of Arms</option>
+                  <option value="1CL">1CL — First Class</option>
+                  <option value="2CL">2CL — Second Class</option>
+                  <option value="3CL">3CL — Third Class</option>
+                  <option value="4CL">4CL — Fourth Class</option>
+                </select>
+              </div>
+
             </div>
+
 
             {/* Section 2: Personal Registry */}
             <div className="pt-4 border-t border-slate-800">

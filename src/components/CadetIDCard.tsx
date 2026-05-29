@@ -8,7 +8,8 @@ import {
   Pencil,
   Save,
   X,
-  CheckCircle2
+  CheckCircle,
+  ClipboardCheck
 } from 'lucide-react';
 
 interface CadetIDCardProps {
@@ -29,101 +30,8 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
   const allCadets = DatabaseService.getCadets();
   const activeCadet = allCadets.find(c => c.id === selectedCadetId);
 
-  const [isEditingDetails, setIsEditingDetails] = useState(false);
-  const [isSavingDetails, setIsSavingDetails] = useState(false);
-  const [detailSuccess, setDetailSuccess] = useState('');
-  const [editLastName, setEditLastName] = useState('');
-  const [editFirstName, setEditFirstName] = useState('');
-  const [editMiddleName, setEditMiddleName] = useState('');
-  const [editSuffix, setEditSuffix] = useState('');
-  const [editAge, setEditAge] = useState<number | ''>('');
-  const [editAddress, setEditAddress] = useState('');
-  const [editDob, setEditDob] = useState('');
-  const [editPob, setEditPob] = useState('');
-  const [editPhone, setEditPhone] = useState('');
-  const [editBloodType, setEditBloodType] = useState('');
-  const [editCommandant, setEditCommandant] = useState('');
-  const [editCardStatus, setEditCardStatus] = useState('');
-  const [editEmergencyContactName, setEditEmergencyContactName] = useState('');
-  const [editEmergencyContactPhone, setEditEmergencyContactPhone] = useState('');
-  const [editBackNote, setEditBackNote] = useState('');
-
-  const frontBloodType = activeCadet?.blood_type || 'O+';
-  const frontCommandant = activeCadet?.commandant || 'MAJ. C. REYES';
-  const frontCardStatus = activeCadet?.card_status || 'ACTIVE CADET';
-  const backEmergencyContactName = activeCadet?.emergency_contact_name || 'DMST TACTICAL COMMAND';
-  const backEmergencyContactPhone = activeCadet?.emergency_contact_phone || '+63 (2) 8888-ROTC';
-  const backNote = activeCadet?.back_note || 'This ID confirms the bearer is a registered ZDSPGC ROTC Unit cadet for attendance verification.';
-
   const handlePrint = () => {
     window.print();
-  };
-
-  const handleStartEdit = () => {
-    if (!activeCadet) return;
-    setEditLastName(activeCadet.last_name);
-    setEditFirstName(activeCadet.first_name);
-    setEditMiddleName(activeCadet.middle_name);
-    setEditSuffix(activeCadet.suffix);
-    setEditAge(activeCadet.age);
-    setEditAddress(activeCadet.address);
-    setEditDob(activeCadet.dob);
-    setEditPob(activeCadet.pob);
-    setEditPhone(activeCadet.phone);
-    setEditBloodType(activeCadet.blood_type || 'O+');
-    setEditCommandant(activeCadet.commandant || 'MAJ. C. REYES');
-    setEditCardStatus(activeCadet.card_status || 'ACTIVE CADET');
-    setEditEmergencyContactName(activeCadet.emergency_contact_name || 'DMST TACTICAL COMMAND');
-    setEditEmergencyContactPhone(activeCadet.emergency_contact_phone || '+63 (2) 8888-ROTC');
-    setEditBackNote(activeCadet.back_note || 'This ID confirms the bearer is a registered ZDSPGC ROTC Unit cadet for attendance verification.');
-    setDetailSuccess('');
-    setIsEditingDetails(true);
-  };
-
-  const handleCancelEdit = () => {
-    setIsEditingDetails(false);
-    setDetailSuccess('');
-  };
-
-  const handleSaveDetails = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeCadet) return;
-
-    if (!editLastName.trim() || !editFirstName.trim() || !editMiddleName.trim() || !editAge || !editAddress.trim() || !editDob || !editPob.trim() || !editPhone.trim() || !editBloodType.trim() || !editCommandant.trim() || !editCardStatus.trim() || !editEmergencyContactName.trim() || !editEmergencyContactPhone.trim()) {
-      alert('Please complete all required cadet detail fields before saving.');
-      return;
-    }
-
-    setIsSavingDetails(true);
-    try {
-      await DatabaseService.updateCadetDetails(activeCadet.id, {
-        last_name: editLastName.trim(),
-        first_name: editFirstName.trim(),
-        middle_name: editMiddleName.trim(),
-        suffix: editSuffix.trim(),
-        age: Number(editAge),
-        address: editAddress.trim(),
-        dob: editDob,
-        pob: editPob.trim(),
-        phone: editPhone.trim(),
-        blood_type: editBloodType.trim(),
-        commandant: editCommandant.trim(),
-        card_status: editCardStatus.trim(),
-        emergency_contact_name: editEmergencyContactName.trim(),
-        emergency_contact_phone: editEmergencyContactPhone.trim(),
-        back_note: editBackNote.trim()
-      });
-
-      setIsEditingDetails(false);
-      setDetailSuccess('Front and back ID card details updated. Preview, printable card, and QR name payload were refreshed.');
-      setRefreshKey(prev => prev + 1);
-      setTimeout(() => setDetailSuccess(''), 4000);
-    } catch (error) {
-      console.error('Unable to update cadet details', error);
-      alert('Unable to update cadet details. Please try again.');
-    } finally {
-      setIsSavingDetails(false);
-    }
   };
 
   // Handle photo upload for an existing cadet
@@ -151,8 +59,102 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
   // reference refreshKey so it participates in render
   void refreshKey;
 
+  // ===== Edit Details state =====
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState('');
+  const [form, setForm] = useState({
+    last_name: '',
+    first_name: '',
+    middle_name: '',
+    suffix: '',
+    age: '' as number | '',
+    address: '',
+    dob: '',
+    pob: '',
+    phone: '',
+    blood_type: '',
+    cadet_status: '',
+    commandant: '',
+    emergency_name: '',
+    emergency_phone: '',
+    corps_name: '',
+    card_tag: '',
+    rank: ''
+  });
+
+  const startEditing = () => {
+    if (!activeCadet) return;
+    setForm({
+      last_name: activeCadet.last_name,
+      first_name: activeCadet.first_name,
+      middle_name: activeCadet.middle_name,
+      suffix: activeCadet.suffix,
+      age: activeCadet.age,
+      address: activeCadet.address,
+      dob: activeCadet.dob,
+      pob: activeCadet.pob,
+      phone: activeCadet.phone,
+      blood_type: activeCadet.blood_type || 'O+',
+      cadet_status: activeCadet.cadet_status || 'ACTIVE CADET',
+      commandant: activeCadet.commandant || 'MAJ. C. REYES',
+      emergency_name: activeCadet.emergency_name || 'DMST TACTICAL COMMAND',
+      emergency_phone: activeCadet.emergency_phone || '+63 (2) 8888-ROTC',
+      corps_name: activeCadet.corps_name || 'ZDSPGC ROTC UNIT',
+      card_tag: activeCadet.card_tag || 'TACTICAL',
+      rank: activeCadet.rank || ''
+    });
+    setSavedMsg('');
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+  };
+
+  const handleFormChange = (field: keyof typeof form, value: string) => {
+    setForm(prev => ({
+      ...prev,
+      [field]: field === 'age' ? (value ? Number(value) : '') : value
+    }));
+  };
+
+  const handleSaveDetails = async () => {
+    if (!activeCadet) return;
+    if (!form.last_name || !form.first_name || !form.middle_name || !form.age || !form.address || !form.dob || !form.pob || !form.phone) {
+      alert('Please complete all required fields before saving.');
+      return;
+    }
+
+    setIsSaving(true);
+    await DatabaseService.updateCadetDetails(activeCadet.id, {
+      last_name: form.last_name.trim(),
+      first_name: form.first_name.trim(),
+      middle_name: form.middle_name.trim(),
+      suffix: form.suffix.trim(),
+      age: Number(form.age),
+      address: form.address.trim(),
+      dob: form.dob,
+      pob: form.pob.trim(),
+      phone: form.phone.trim(),
+      blood_type: form.blood_type.trim(),
+      cadet_status: form.cadet_status.trim(),
+      commandant: form.commandant.trim(),
+      emergency_name: form.emergency_name.trim(),
+      emergency_phone: form.emergency_phone.trim(),
+      corps_name: form.corps_name.trim(),
+      card_tag: form.card_tag.trim(),
+      rank: form.rank.trim()
+    });
+    setIsSaving(false);
+    setIsEditing(false);
+    setRefreshKey(prev => prev + 1);
+    setSavedMsg('Cadet details verified and updated successfully!');
+    setTimeout(() => setSavedMsg(''), 4000);
+  };
+
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
+    <div className="max-w-4xl mx-auto py-8 px-4">
       
       {/* Upper Navigation & Controls (Hidden in Print) */}
       <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 no-print">
@@ -171,11 +173,7 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
           </label>
           <select
             value={selectedCadetId}
-            onChange={(e) => {
-              setSelectedCadetId(e.target.value);
-              setIsEditingDetails(false);
-              setDetailSuccess('');
-            }}
+            onChange={(e) => setSelectedCadetId(e.target.value)}
             className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono w-full sm:w-64"
           >
             {cadets.map(c => (
@@ -204,7 +202,19 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center flex-wrap gap-2">
+            {/* Edit / Verify Details */}
+            <button
+              onClick={startEditing}
+              disabled={!activeCadet || isEditing}
+              className={`px-4 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-400 font-bold text-xs rounded-lg transition-colors border border-slate-700 flex items-center space-x-2 ${
+                !activeCadet || isEditing ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
+              <Pencil className="w-4 h-4" />
+              <span>Edit / Verify Details</span>
+            </button>
+
             {/* Upload / Change Photo */}
             <label className={`px-4 py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs rounded-lg transition-colors border border-slate-700 flex items-center space-x-2 ${
               !activeCadet ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
@@ -234,34 +244,308 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
         </div>
 
         <div className="p-8 bg-slate-950/40 flex flex-col items-center justify-center">
-          
+
+          {/* Success confirmation banner */}
+          {savedMsg && (
+            <div className="w-full max-w-2xl mb-6 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-xs font-medium flex items-center space-x-2">
+              <CheckCircle className="w-4 h-4 shrink-0" />
+              <span>{savedMsg}</span>
+            </div>
+          )}
+
+          {/* Edit / Verify Details Panel */}
+          {activeCadet && isEditing && (
+            <div className="w-full max-w-2xl mb-8 bg-slate-900 border border-cyan-500/30 rounded-2xl shadow-xl overflow-hidden">
+              <div className="p-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <ClipboardCheck className="w-5 h-5 text-cyan-400" />
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Review & Correct Cadet Details (Front & Back)</h3>
+                    <p className="text-[11px] text-slate-400">
+                      Verify every field shown on both sides of the ID card. Editing the name will regenerate the QR code.
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono text-cyan-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                  {activeCadet.id}
+                </span>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {/* Personal Details Section */}
+                <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center space-x-1.5">
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Personal Identity (Front of Card)</span>
+                </span>
+
+                {/* Name Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Last Name <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.last_name}
+                      onChange={(e) => handleFormChange('last_name', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">First Name <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.first_name}
+                      onChange={(e) => handleFormChange('first_name', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Middle Name <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.middle_name}
+                      onChange={(e) => handleFormChange('middle_name', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Suffix</label>
+                    <input
+                      type="text"
+                      value={form.suffix}
+                      onChange={(e) => handleFormChange('suffix', e.target.value)}
+                      placeholder="Jr, III"
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Demographics Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Age <span className="text-rose-500">*</span></label>
+                    <input
+                      type="number"
+                      min="16"
+                      max="45"
+                      value={form.age}
+                      onChange={(e) => handleFormChange('age', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Date of Birth <span className="text-rose-500">*</span></label>
+                    <input
+                      type="date"
+                      value={form.dob}
+                      onChange={(e) => handleFormChange('dob', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Place of Birth <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.pob}
+                      onChange={(e) => handleFormChange('pob', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Contact Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Cellphone Number <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.phone}
+                      onChange={(e) => handleFormChange('phone', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-300 mb-1 font-medium">Address <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.address}
+                      onChange={(e) => handleFormChange('address', e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                {/* CARD HEADER BANNER (top strip) */}
+                <div className="pt-3 border-t border-slate-800">
+                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center space-x-1.5 mb-2">
+                    <CreditCard className="w-3.5 h-3.5" />
+                    <span>Card Header Banner (Top Strip of ID)</span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Unit / Corps Name</label>
+                      <input
+                        type="text"
+                        value={form.corps_name}
+                        onChange={(e) => handleFormChange('corps_name', e.target.value)}
+                        placeholder="e.g. ZDSPGC ROTC UNIT"
+                        className="w-full px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                      />
+                      <p className="text-[10px] text-slate-500 mt-0.5">Appears in amber text on the top header of the card.</p>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Card Badge Tag</label>
+                      <input
+                        type="text"
+                        value={form.card_tag}
+                        onChange={(e) => handleFormChange('card_tag', e.target.value)}
+                        placeholder="e.g. TACTICAL"
+                        className="w-full px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                      />
+                      <p className="text-[10px] text-slate-500 mt-0.5">Small tag badge shown on the top-right corner.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* FRONT OF CARD additional fields */}
+                <div className="pt-3 border-t border-slate-800">
+                  <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center space-x-1.5 mb-2">
+                    <CreditCard className="w-3.5 h-3.5" />
+                    <span>Front of Card Fields</span>
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {/* RANK dropdown */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium flex items-center space-x-1">
+                        <span>⭐</span>
+                        <span>Rank <span className="text-rose-500">*</span></span>
+                      </label>
+                      <select
+                        value={form.rank}
+                        onChange={(e) => handleFormChange('rank', e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-bold"
+                      >
+                        <option value="">-- Select Rank --</option>
+                        <option value="GMA">GMA — Group Master of Arms</option>
+                        <option value="1CL">1CL — First Class</option>
+                        <option value="2CL">2CL — Second Class</option>
+                        <option value="3CL">3CL — Third Class</option>
+                        <option value="4CL">4CL — Fourth Class</option>
+                      </select>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Appears on the ID card beside the cadet's name.</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Blood Type</label>
+                      <input
+                        type="text"
+                        value={form.blood_type}
+                        onChange={(e) => handleFormChange('blood_type', e.target.value)}
+                        placeholder="e.g. O+"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Cadet Status</label>
+                      <input
+                        type="text"
+                        value={form.cadet_status}
+                        onChange={(e) => handleFormChange('cadet_status', e.target.value)}
+                        placeholder="e.g. ACTIVE CADET"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Commandant</label>
+                      <input
+                        type="text"
+                        value={form.commandant}
+                        onChange={(e) => handleFormChange('commandant', e.target.value)}
+                        placeholder="e.g. MAJ. C. REYES"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* BACK OF CARD additional fields */}
+                <div className="pt-3 border-t border-slate-800">
+                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center space-x-1.5 mb-2">
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    <span>Back of Card — Emergency Contact</span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Emergency Contact Name</label>
+                      <input
+                        type="text"
+                        value={form.emergency_name}
+                        onChange={(e) => handleFormChange('emergency_name', e.target.value)}
+                        placeholder="e.g. DMST TACTICAL COMMAND"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-medium">Emergency Contact Number</label>
+                      <input
+                        type="text"
+                        value={form.emergency_phone}
+                        onChange={(e) => handleFormChange('emergency_phone', e.target.value)}
+                        placeholder="e.g. +63 (2) 8888-ROTC"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-cyan-500 font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-800">
+                  <button
+                    onClick={cancelEditing}
+                    disabled={isSaving}
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-lg transition-colors cursor-pointer flex items-center space-x-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    onClick={handleSaveDetails}
+                    disabled={isSaving}
+                    className="px-5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-lg transition-colors shadow-md cursor-pointer flex items-center space-x-1.5"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{isSaving ? 'Saving...' : 'Save Corrected Details'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeCadet ? (
-            <div className="w-full max-w-5xl grid grid-cols-1 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] gap-6 items-start">
-              <div className="space-y-6">
+            <div className="space-y-6 w-full max-w-md">
               
               {/* ID Card Front Frame */}
               <div className="w-full aspect-[1.58] bg-white text-slate-950 rounded-xl shadow-2xl relative overflow-hidden border border-slate-200 flex flex-col justify-between print-only sm:print-only print-break-inside-avoid">
                 
-                {/* Header Strip */}
-                <div className="bg-slate-950 text-white p-3 flex items-center justify-between relative">
-                  <div className="absolute top-0 right-0 bottom-0 w-2 bg-amber-500"></div>
-                  
-                  <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 bg-amber-500 rounded-full flex items-center justify-center text-slate-950 font-bold text-xs shrink-0">
-                      ★
-                    </div>
-                    <div>
-                      <span className="text-[9px] font-black tracking-tighter block text-slate-300 uppercase leading-none">
-                        REPUBLIC OF THE PHILIPPINES
-                      </span>
-                      <span className="text-xs font-black tracking-tight block text-amber-400 uppercase">
-                        ROTC CADET CORPS
-                      </span>
-                    </div>
-                  </div>
+                 {/* Header Strip */}
+                 <div className="bg-slate-950 text-white p-3 flex items-center justify-between relative">
+                   <div className="absolute top-0 right-0 bottom-0 w-2 bg-amber-500"></div>
+                   
+                   <div className="flex items-center space-x-2">
+                     <div className="w-7 h-7 bg-amber-500 rounded-full flex items-center justify-center text-slate-950 font-bold text-xs shrink-0">
+                       ★
+                     </div>
+                     <div>
+                       <span className="text-[9px] font-black tracking-tighter block text-slate-300 uppercase leading-none">
+                         REPUBLIC OF THE PHILIPPINES
+                       </span>
+                       <span className="text-xs font-black tracking-tight block text-amber-400 uppercase">
+                         {activeCadet.corps_name || 'ZDSPGC ROTC UNIT'}
+                       </span>
+                     </div>
+                   </div>
 
-                  <span className="text-[7px] font-mono tracking-widest text-slate-400 border border-slate-800 px-1 py-0.5 rounded">
-                    TACTICAL
+                   <span className="text-[7px] font-mono tracking-widest text-slate-400 border border-slate-800 px-1 py-0.5 rounded">
+                     {activeCadet.card_tag || 'TACTICAL'}
                   </span>
                 </div>
 
@@ -294,6 +578,11 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
 
                     {/* Roster Badge */}
                     <div className="mt-2 text-center">
+                      {activeCadet.rank && (
+                        <span className="inline-block text-[7px] font-black bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded uppercase tracking-widest mb-0.5">
+                          {activeCadet.rank}
+                        </span>
+                      )}
                       <span className="text-[8px] font-bold text-slate-400 uppercase block leading-none">
                         SERVICE ID
                       </span>
@@ -307,19 +596,24 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   {/* Primary Metadata */}
                   <div className="flex-1 flex flex-col justify-between pl-1">
                     
-                    <div>
-                      <span className="text-[8px] font-bold text-slate-400 block uppercase leading-none">
-                        FULL NAME
-                      </span>
-                      <h4 className="text-sm font-black text-slate-950 uppercase tracking-tight leading-tight">
-                        {activeCadet.last_name}, {activeCadet.first_name}
-                      </h4>
-                      {activeCadet.middle_name && (
-                        <span className="text-[10px] font-bold text-slate-700 block uppercase -mt-0.5">
-                          {activeCadet.middle_name} {activeCadet.suffix}
-                        </span>
-                      )}
-                    </div>
+                     <div>
+                       <div className="flex items-center space-x-1.5 mb-0.5">
+                         <span className="text-[8px] font-bold text-slate-400 uppercase leading-none">FULL NAME</span>
+                         {activeCadet.rank && (
+                           <span className="text-[7px] font-black bg-slate-950 text-amber-400 border border-amber-500/60 px-1 py-0.5 rounded uppercase tracking-widest leading-none">
+                             {activeCadet.rank}
+                           </span>
+                         )}
+                       </div>
+                       <h4 className="text-sm font-black text-slate-950 uppercase tracking-tight leading-tight">
+                         {activeCadet.last_name}, {activeCadet.first_name}
+                       </h4>
+                       {activeCadet.middle_name && (
+                         <span className="text-[10px] font-bold text-slate-700 block uppercase -mt-0.5">
+                           {activeCadet.middle_name} {activeCadet.suffix}
+                         </span>
+                       )}
+                     </div>
 
                     <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[9px] mt-2">
                       <div>
@@ -329,7 +623,7 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
 
                       <div>
                         <span className="text-slate-400 block text-[7px] uppercase font-bold">BLOOD TYPE</span>
-                        <span className="font-mono font-bold text-slate-800">{frontBloodType}</span>
+                        <span className="font-mono font-bold text-slate-800">{activeCadet.blood_type || 'O+'}</span>
                       </div>
 
                       <div className="col-span-2">
@@ -344,12 +638,12 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                     <div className="mt-2 pt-1 border-t border-slate-200 flex items-end justify-between">
                       <div>
                         <span className="text-[6px] text-slate-400 block uppercase">COMMANDANT</span>
-                        <span className="text-[8px] font-bold text-slate-900 block font-mono">{frontCommandant}</span>
+                        <span className="text-[8px] font-bold text-slate-900 block font-mono">{activeCadet.commandant || 'MAJ. C. REYES'}</span>
                       </div>
 
                       <div className="text-right">
                         <span className="text-[6px] text-slate-400 block uppercase">STATUS</span>
-                        <span className="text-[8px] font-black text-emerald-600 block uppercase">{frontCardStatus}</span>
+                        <span className="text-[8px] font-black text-emerald-600 block uppercase">{activeCadet.cadet_status || 'ACTIVE CADET'}</span>
                       </div>
                     </div>
 
@@ -396,7 +690,6 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                     <li>This card is an official document of the ROTC Department and must be worn at all tactical formations.</li>
                     <li>If found, please surrender immediately to the nearest Department of Military Science & Tactics (DMST) headquarters.</li>
                     <li>Impersonation or unauthorized usage is subject to strict military and academic disciplinary board penalties.</li>
-                    <li>{backNote}</li>
                   </ol>
                 </div>
 
@@ -407,10 +700,10 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   </span>
                   <div className="flex justify-between items-center mt-0.5">
                     <span className="text-[9px] font-bold text-slate-900">
-                      {backEmergencyContactName}
+                      {activeCadet.emergency_name || 'DMST TACTICAL COMMAND'}
                     </span>
                     <span className="text-[9px] font-mono font-bold text-rose-600">
-                      {backEmergencyContactPhone}
+                      {activeCadet.emergency_phone || '+63 (2) 8888-ROTC'}
                     </span>
                   </div>
                   <div className="text-[8px] text-slate-500 mt-0.5">
@@ -428,214 +721,6 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   </span>
                 </div>
 
-              </div>
-
-              </div>
-
-              <div className="bg-slate-950 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-                <div className="p-5 border-b border-slate-800 flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Review / Edit Cadet Details</h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Check spelling, contact data, birth details, and address before printing the ID card.
-                    </p>
-                  </div>
-
-                  {isEditingDetails ? (
-                    <button
-                      type="button"
-                      onClick={handleCancelEdit}
-                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-bold rounded-lg border border-slate-700 transition-colors flex items-center space-x-1.5 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Cancel</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleStartEdit}
-                      className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition-colors flex items-center space-x-1.5 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      <span>Edit Details</span>
-                    </button>
-                  )}
-                </div>
-
-                {detailSuccess && (
-                  <div className="m-5 mb-0 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-xs font-medium flex items-center space-x-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{detailSuccess}</span>
-                  </div>
-                )}
-
-                {!isEditingDetails ? (
-                  <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Last Name</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.last_name}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">First Name</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.first_name}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Middle Name</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.middle_name || 'Not set'}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Suffix</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.suffix || 'None'}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Age</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.age}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Date of Birth</span>
-                      <span className="text-slate-100 font-mono font-semibold">{activeCadet.dob}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Place of Birth</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.pob}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Cellphone Number</span>
-                      <span className="text-slate-100 font-mono font-semibold">{activeCadet.phone}</span>
-                    </div>
-                    <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 sm:col-span-2">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase block">Address</span>
-                      <span className="text-slate-100 font-semibold">{activeCadet.address}</span>
-                    </div>
-                    <div className="p-3 bg-amber-500/5 rounded-lg border border-amber-500/20 sm:col-span-2">
-                      <span className="text-[10px] text-amber-400 font-bold uppercase block mb-2">Front ID Card Details</span>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Blood Type</span>
-                          <span className="text-slate-100 font-mono font-semibold">{frontBloodType}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Commandant</span>
-                          <span className="text-slate-100 font-mono font-semibold">{frontCommandant}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Card Status</span>
-                          <span className="text-emerald-400 font-mono font-semibold">{frontCardStatus}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="p-3 bg-cyan-500/5 rounded-lg border border-cyan-500/20 sm:col-span-2">
-                      <span className="text-[10px] text-cyan-400 font-bold uppercase block mb-2">Back ID Card Details</span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Emergency Contact</span>
-                          <span className="text-slate-100 font-semibold">{backEmergencyContactName}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Emergency Phone</span>
-                          <span className="text-slate-100 font-mono font-semibold">{backEmergencyContactPhone}</span>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <span className="text-[10px] text-slate-500 font-bold uppercase block">Back Note / Clarification</span>
-                          <span className="text-slate-100 font-semibold">{backNote}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSaveDetails} className="p-5 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Last Name</label>
-                        <input value={editLastName} onChange={(e) => setEditLastName(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">First Name</label>
-                        <input value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Middle Name</label>
-                        <input value={editMiddleName} onChange={(e) => setEditMiddleName(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Suffix</label>
-                        <input value={editSuffix} onChange={(e) => setEditSuffix(e.target.value)} placeholder="Jr, III, etc." className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Age</label>
-                        <input type="number" min="16" max="45" value={editAge} onChange={(e) => setEditAge(e.target.value ? Number(e.target.value) : '')} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Date of Birth</label>
-                        <input type="date" value={editDob} onChange={(e) => setEditDob(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Place of Birth</label>
-                        <input value={editPob} onChange={(e) => setEditPob(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Cellphone Number</label>
-                        <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Address</label>
-                        <textarea rows={3} value={editAddress} onChange={(e) => setEditAddress(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 resize-none" />
-                      </div>
-                      <div className="sm:col-span-2 pt-3 border-t border-slate-800">
-                        <span className="text-[10px] text-amber-400 font-bold uppercase block mb-3">Front ID Card Details</span>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div>
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Blood Type</label>
-                            <input value={editBloodType} onChange={(e) => setEditBloodType(e.target.value)} placeholder="O+" className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Commandant</label>
-                            <input value={editCommandant} onChange={(e) => setEditCommandant(e.target.value)} placeholder="MAJ. C. REYES" className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Card Status</label>
-                            <input value={editCardStatus} onChange={(e) => setEditCardStatus(e.target.value)} placeholder="ACTIVE CADET" className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="sm:col-span-2 pt-3 border-t border-slate-800">
-                        <span className="text-[10px] text-cyan-400 font-bold uppercase block mb-3">Back ID Card Details</span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Emergency Contact Name</label>
-                            <input value={editEmergencyContactName} onChange={(e) => setEditEmergencyContactName(e.target.value)} placeholder="DMST TACTICAL COMMAND" className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Emergency Contact Phone</label>
-                            <input value={editEmergencyContactPhone} onChange={(e) => setEditEmergencyContactPhone(e.target.value)} placeholder="+63 (2) 8888-ROTC" className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <label className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Back Note / Clarification</label>
-                            <textarea rows={3} value={editBackNote} onChange={(e) => setEditBackNote(e.target.value)} className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-amber-500 resize-none" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={handleCancelEdit}
-                        className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSavingDetails}
-                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center space-x-1.5 disabled:opacity-60"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{isSavingDetails ? 'Saving...' : 'Save Corrected Details'}</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
               </div>
 
             </div>
@@ -668,22 +753,22 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                 <div className="absolute top-0 right-0 bottom-0 w-2 bg-amber-500"></div>
                 
                 <div className="flex items-center space-x-2">
-                  <div className="w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center text-slate-950 font-bold text-xs shrink-0">
-                    ★
-                  </div>
-                  <div>
-                    <span className="text-[8px] font-black tracking-tighter block text-slate-300 uppercase leading-none">
-                      REPUBLIC OF THE PHILIPPINES
-                    </span>
-                    <span className="text-[11px] font-black tracking-tight block text-amber-400 uppercase">
-                      ROTC CADET CORPS
-                    </span>
-                  </div>
-                </div>
+                   <div className="w-6 h-6 bg-amber-500 rounded-full flex items-center justify-center text-slate-950 font-bold text-xs shrink-0">
+                     ★
+                   </div>
+                   <div>
+                     <span className="text-[8px] font-black tracking-tighter block text-slate-300 uppercase leading-none">
+                       REPUBLIC OF THE PHILIPPINES
+                     </span>
+                     <span className="text-[11px] font-black tracking-tight block text-amber-400 uppercase">
+                       {activeCadet.corps_name || 'ZDSPGC ROTC UNIT'}
+                     </span>
+                   </div>
+                 </div>
 
-                <span className="text-[6px] font-mono tracking-widest text-slate-400 border border-slate-800 px-1 py-0.5 rounded">
-                  TACTICAL
-                </span>
+                 <span className="text-[6px] font-mono tracking-widest text-slate-400 border border-slate-800 px-1 py-0.5 rounded">
+                   {activeCadet.card_tag || 'TACTICAL'}
+                 </span>
               </div>
 
               {/* Body Content */}
@@ -703,6 +788,11 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   </div>
 
                   <div className="text-center">
+                    {activeCadet.rank && (
+                      <span className="inline-block text-[6px] font-black bg-amber-500 text-slate-950 px-1 py-0.5 rounded uppercase tracking-widest mb-0.5">
+                        {activeCadet.rank}
+                      </span>
+                    )}
                     <span className="text-[7px] font-bold text-slate-400 uppercase block leading-none">
                       SERVICE ID
                     </span>
@@ -715,9 +805,14 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                 {/* Primary Metadata */}
                 <div className="flex-1 flex flex-col justify-between pl-1">
                   <div>
-                    <span className="text-[7px] font-bold text-slate-400 block uppercase leading-none">
-                      FULL NAME
-                    </span>
+                    <div className="flex items-center space-x-1.5 mb-0.5">
+                      <span className="text-[7px] font-bold text-slate-400 uppercase leading-none">FULL NAME</span>
+                      {activeCadet.rank && (
+                        <span className="text-[6px] font-black bg-slate-950 text-amber-400 border border-amber-500/60 px-1 py-0.5 rounded uppercase tracking-widest leading-none">
+                          {activeCadet.rank}
+                        </span>
+                      )}
+                    </div>
                     <h4 className="text-xs font-black text-slate-950 uppercase tracking-tight leading-tight">
                       {activeCadet.last_name}, {activeCadet.first_name}
                     </h4>
@@ -736,7 +831,7 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
 
                     <div>
                       <span className="text-slate-400 block text-[6px] uppercase font-bold">BLOOD TYPE</span>
-                      <span className="font-mono font-bold text-slate-800">{frontBloodType}</span>
+                      <span className="font-mono font-bold text-slate-800">{activeCadet.blood_type || 'O+'}</span>
                     </div>
 
                     <div className="col-span-2">
@@ -750,12 +845,12 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   <div className="mt-1 pt-0.5 border-t border-slate-200 flex items-end justify-between">
                     <div>
                       <span className="text-[5px] text-slate-400 block uppercase">COMMANDANT</span>
-                      <span className="text-[7px] font-bold text-slate-900 block font-mono">{frontCommandant}</span>
+                      <span className="text-[7px] font-bold text-slate-900 block font-mono">{activeCadet.commandant || 'MAJ. C. REYES'}</span>
                     </div>
 
                     <div className="text-right">
                       <span className="text-[5px] text-slate-400 block uppercase">STATUS</span>
-                      <span className="text-[7px] font-black text-emerald-600 block uppercase">{frontCardStatus}</span>
+                      <span className="text-[7px] font-black text-emerald-600 block uppercase">{activeCadet.cadet_status || 'ACTIVE CADET'}</span>
                     </div>
                   </div>
                 </div>
@@ -796,7 +891,6 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                   <li>This card is an official document of the ROTC Department and must be worn at all tactical formations.</li>
                   <li>If found, please surrender immediately to the nearest Department of Military Science & Tactics (DMST).</li>
                   <li>Impersonation or unauthorized usage is subject to strict penalties.</li>
-                  <li>{backNote}</li>
                 </ol>
               </div>
 
@@ -806,10 +900,10 @@ export const CadetIDCard: React.FC<CadetIDCardProps> = ({ initialCadetId, onBack
                 </span>
                 <div className="flex justify-between items-center">
                   <span className="text-[8px] font-bold text-slate-900">
-                    {backEmergencyContactName}
+                    {activeCadet.emergency_name || 'DMST TACTICAL COMMAND'}
                   </span>
                   <span className="text-[8px] font-mono font-bold text-rose-600">
-                    {backEmergencyContactPhone}
+                    {activeCadet.emergency_phone || '+63 (2) 8888-ROTC'}
                   </span>
                 </div>
                 <div className="text-[7px] text-slate-500">

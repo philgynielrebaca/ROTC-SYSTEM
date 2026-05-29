@@ -295,6 +295,54 @@ export class DatabaseService {
     this.set(STORAGE_KEYS.ATTENDANCE, logs);
   }
 
+  // Update a cadet's editable detail fields (regenerates QR if name changes)
+  static async updateCadetDetails(
+    id: string,
+    updates: Partial<Pick<Cadet, 'last_name' | 'first_name' | 'middle_name' | 'suffix' | 'age' | 'address' | 'dob' | 'pob' | 'phone' | 'blood_type' | 'cadet_status' | 'commandant' | 'emergency_name' | 'emergency_phone' | 'corps_name' | 'card_tag' | 'rank'>>
+  ): Promise<Cadet | undefined> {
+    const cadets = this.getCadets();
+    const index = cadets.findIndex(c => c.id === id);
+    if (index === -1) return undefined;
+
+    const existing = cadets[index];
+    const merged = { ...existing, ...updates };
+
+    // Regenerate QR code if first or last name changed
+    const nameChanged =
+      (updates.first_name !== undefined && updates.first_name !== existing.first_name) ||
+      (updates.last_name !== undefined && updates.last_name !== existing.last_name);
+
+    if (nameChanged) {
+      const fullName = `${merged.first_name} ${merged.last_name}`;
+      const qrPayload = JSON.stringify({ cadet_id: id, name: fullName });
+      try {
+        merged.qr_code = await QRCode.toDataURL(qrPayload, {
+          width: 300,
+          margin: 2,
+          color: { dark: '#0f172a', light: '#ffffff' }
+        });
+      } catch (e) {
+        console.error('QR regeneration error', e);
+      }
+    }
+
+    merged.synced = this.isOnline();
+    cadets[index] = merged;
+    this.set(STORAGE_KEYS.CADETS, cadets);
+
+    if (!this.isOnline()) {
+      this.addSyncLog({
+        id: 'sync-' + Date.now(),
+        timestamp: new Date().toLocaleTimeString(),
+        message: `Corrected details for Cadet ${merged.last_name} saved to local SQLite buffer. Awaiting sync.`,
+        status: 'pending',
+        recordsCount: 1
+      });
+    }
+
+    return merged;
+  }
+
   // Update a cadet's photo (Base64 data URL)
   static updateCadetPhoto(id: string, photo: string): Cadet | undefined {
     const cadets = this.getCadets();
@@ -313,55 +361,6 @@ export class DatabaseService {
         id: 'sync-' + Date.now(),
         timestamp: new Date().toLocaleTimeString(),
         message: `Updated official photo for Cadet ${cadets[index].last_name} in local SQLite buffer. Awaiting sync.`,
-        status: 'pending',
-        recordsCount: 1
-      });
-    }
-
-    return cadets[index];
-  }
-
-  // Update official cadet details and refresh the QR payload if the name changes.
-  static async updateCadetDetails(
-    id: string,
-    updates: Pick<Cadet,
-      'last_name' | 'first_name' | 'middle_name' | 'suffix' | 'age' | 'address' | 'dob' | 'pob' | 'phone' |
-      'blood_type' | 'commandant' | 'card_status' | 'emergency_contact_name' | 'emergency_contact_phone' | 'back_note'
-    >
-  ): Promise<Cadet | undefined> {
-    const cadets = this.getCadets();
-    const index = cadets.findIndex(c => c.id === id);
-    if (index === -1) return undefined;
-
-    const fullName = `${updates.first_name} ${updates.last_name}`;
-    const qrPayload = JSON.stringify({
-      cadet_id: id,
-      name: fullName
-    });
-
-    const refreshedQr = await QRCode.toDataURL(qrPayload, {
-      width: 300,
-      margin: 2,
-      color: {
-        dark: '#0f172a',
-        light: '#ffffff'
-      }
-    });
-
-    cadets[index] = {
-      ...cadets[index],
-      ...updates,
-      qr_code: refreshedQr,
-      synced: this.isOnline()
-    };
-
-    this.set(STORAGE_KEYS.CADETS, cadets);
-
-    if (!this.isOnline()) {
-      this.addSyncLog({
-        id: 'sync-' + Date.now(),
-        timestamp: new Date().toLocaleTimeString(),
-        message: `Updated official details for Cadet ${updates.last_name} in local SQLite buffer. Awaiting sync.`,
         status: 'pending',
         recordsCount: 1
       });

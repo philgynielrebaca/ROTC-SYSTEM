@@ -500,8 +500,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )}
 
                             <div>
-                              <span className="font-bold text-slate-100 block text-sm">
+                              <span className="font-bold text-slate-100 block text-sm flex items-center gap-1.5 flex-wrap">
                                 {cadet.last_name}, {cadet.first_name} {cadet.middle_name} {cadet.suffix}
+                                {cadet.rank && (
+                                  <span className="inline-block text-[9px] font-black bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded uppercase tracking-wider">
+                                    {cadet.rank}
+                                  </span>
+                                )}
                               </span>
                               <span className="text-[11px] font-mono text-amber-400 block">
                                 {cadet.id}

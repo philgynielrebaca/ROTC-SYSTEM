@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, UserRole } from '../types';
+import { User } from '../types';
 import { DatabaseService } from '../services/db';
 import { Shield, UserCheck, Mail, Lock, ArrowRight } from 'lucide-react';
 
@@ -14,7 +14,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<UserRole>('cadet');
   const [selectedCadetId, setSelectedCadetId] = useState('');
   
   const [error, setError] = useState('');
@@ -46,9 +45,9 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         id: 'user-' + Date.now(),
         email,
         password,
-        role,
+        role: 'cadet',
         name,
-        cadet_id: role === 'cadet' ? (selectedCadetId || undefined) : undefined
+        cadet_id: selectedCadetId || undefined
       };
 
       DatabaseService.saveUser(newUser);
@@ -163,67 +162,32 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                      Account Role
-                    </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className={`flex items-center justify-center px-3 py-2.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                        role === 'cadet' 
-                          ? 'bg-amber-500/10 border-amber-500 text-amber-400' 
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                      }`}>
-                        <input
-                          type="radio"
-                          name="role"
-                          value="cadet"
-                          checked={role === 'cadet'}
-                          onChange={() => setRole('cadet')}
-                          className="sr-only"
-                        />
-                        Cadet Trainee
-                      </label>
-
-                      <label className={`flex items-center justify-center px-3 py-2.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                        role === 'admin' 
-                          ? 'bg-amber-500/10 border-amber-500 text-amber-400' 
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                      }`}>
-                        <input
-                          type="radio"
-                          name="role"
-                          value="admin"
-                          checked={role === 'admin'}
-                          onChange={() => setRole('admin')}
-                          className="sr-only"
-                        />
-                        Commandant / Admin
-                      </label>
-                    </div>
+                  {/* Role is always Cadet for new accounts */}
+                  <div className="flex items-center space-x-2 px-3 py-2.5 bg-slate-950 border border-amber-500/30 rounded-lg">
+                    <span className="text-amber-400 text-xs font-bold uppercase tracking-wider">Role:</span>
+                    <span className="text-sm text-slate-200 font-semibold">Cadet Trainee</span>
                   </div>
 
-                  {role === 'cadet' && (
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                        Link to Cadet Identity (Optional)
-                      </label>
-                      <select
-                        value={selectedCadetId}
-                        onChange={(e) => setSelectedCadetId(e.target.value)}
-                        className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-300 focus:outline-none focus:border-amber-500 transition-colors"
-                      >
-                        <option value="">-- Create standalone access --</option>
-                        {cadets.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.id} - {c.last_name}, {c.first_name}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Links this web account to an existing ROTC cadet record.
-                      </p>
-                    </div>
-                  )}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
+                      Link to Cadet Identity (Optional)
+                    </label>
+                    <select
+                      value={selectedCadetId}
+                      onChange={(e) => setSelectedCadetId(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-300 focus:outline-none focus:border-amber-500 transition-colors"
+                    >
+                      <option value="">-- Create standalone access --</option>
+                      {cadets.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.id} - {c.last_name}, {c.first_name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Links this account to an existing ROTC cadet record.
+                    </p>
+                  </div>
                 </>
               )}
 

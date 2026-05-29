@@ -21,12 +21,17 @@ export interface Cadet {
   pob: string;
   phone: string;
   photo?: string; // Base64 data URL of cadet photo
+  // Additional ID card fields (front & back)
   blood_type?: string;
-  commandant?: string;
-  card_status?: string;
-  emergency_contact_name?: string;
-  emergency_contact_phone?: string;
-  back_note?: string;
+  cadet_status?: string; // e.g. ACTIVE CADET
+  commandant?: string; // Authorizing commandant name
+  emergency_name?: string; // Emergency contact name (back of card)
+  emergency_phone?: string; // Emergency contact number (back of card)
+  // Header banner fields (top of card)
+  corps_name?: string; // e.g. ROTC CADET CORPS (editable unit name)
+  card_tag?: string;   // e.g. TACTICAL (badge type tag)
+  // Cadet rank
+  rank?: string; // e.g. GMA, 1CL, 2CL, 3CL, 4CL
   qr_code: string; // Base64 data URL
   created_at: string;
   synced: boolean;
